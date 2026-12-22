@@ -218,6 +218,8 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yaml'
       - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=4GB'
     volumes:
       - ./observability/prometheus:/etc/prometheus
       - prometheus_data:/prometheus
