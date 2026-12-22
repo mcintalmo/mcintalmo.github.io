@@ -28,7 +28,7 @@ import time
 from typing import Any
 
 import aiohttp
-import httpx
+import httpx2
 from livekit import rtc
 from livekit.agents import (
     Agent,
@@ -212,7 +212,7 @@ async def portfolio_agent(ctx: JobContext) -> None:
             model=settings.llm.model,
             base_url=settings.llm.base_url,
             api_key=settings.llm.api_key,
-            timeout=httpx.Timeout(60.0),
+            timeout=httpx2.Timeout(60.0),
         ),
         tts=tts,
         turn_handling=turn_handling,

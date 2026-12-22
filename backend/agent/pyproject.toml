@@ -5,6 +5,7 @@ requires-python = ">=3.14"
 dependencies = [
     "aiohttp>=3.11.0",
     "common",
+    "httpx2>=2.0.0",
     "livekit-agents>=1.6.4",
     "livekit-plugins-cartesia>=1.6.4",
     "livekit-plugins-openai>=1.6.4",

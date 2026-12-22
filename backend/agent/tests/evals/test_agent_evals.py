@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import yaml
 from deepeval import assert_test
@@ -63,7 +63,7 @@ async def test_agent_evaluation_case(case: dict[str, Any]) -> None:
             model=os.getenv("EVAL_AGENT_MODEL", "google/gemini-2.5-flash"),
             base_url="https://openrouter.ai/api/v1",
             api_key=openrouter_api_key,
-            timeout=httpx.Timeout(60.0),
+            timeout=httpx2.Timeout(60.0),
             max_completion_tokens=2048,
         )
     elif gemini_api_key:
@@ -71,14 +71,14 @@ async def test_agent_evaluation_case(case: dict[str, Any]) -> None:
             model="gemini-2.5-flash",
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             api_key=gemini_api_key,
-            timeout=httpx.Timeout(60.0),
+            timeout=httpx2.Timeout(60.0),
         )
     elif agent_settings.api_key and agent_settings.api_key != "local-key":
         agent_llm = openai.LLM(
             model=agent_settings.model,
             base_url=agent_settings.base_url,
             api_key=agent_settings.api_key,
-            timeout=httpx.Timeout(60.0),
+            timeout=httpx2.Timeout(60.0),
         )
     else:
         pytest.skip("No valid LLM API key available for agent evaluation.")
