@@ -38,6 +38,7 @@ export default function LiveKitChatIsland({
     >
       <AgentController />
       <CustomChatWidget
+        shouldConnect={shouldConnect}
         onStartInteraction={onStartInteraction}
         recommendedQuestions={config?.agent?.["recommended-questions"]}
       />

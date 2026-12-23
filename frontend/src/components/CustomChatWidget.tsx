@@ -22,6 +22,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { useInputControls } from "../hooks/agents-ui/use-agent-control-bar";
 import { useDictation } from "../hooks/useDictation";
+import { subscribeToHeroPrompts } from "../lib/heroPrompt";
 import { mdToHtml } from "../lib/markdown";
 import { AgentAudioVisualizerWave } from "./agents-ui/agent-audio-visualizer-wave";
 import { AgentTrackControl } from "./agents-ui/agent-track-control";
@@ -37,7 +38,11 @@ type UnifiedMessage = {
 
 import type { SuggestedQuestion } from "../lib/types";
 
+// How long to wait for the agent before treating it as unavailable
+const CONNECT_TIMEOUT_MS = 20_000;
+
 interface CustomChatWidgetProps {
+  shouldConnect?: boolean;
   onStartInteraction?: () => void;
   recommendedQuestions?: SuggestedQuestion[];
 }
@@ -207,6 +212,7 @@ const formatToolCall = (name: string, argsStr: string): string => {
 };
 
 export function CustomChatWidget({
+  shouldConnect = false,
   onStartInteraction,
   recommendedQuestions,
 }: CustomChatWidgetProps) {
@@ -328,8 +334,15 @@ export function CustomChatWidget({
     }
   }, [isOpen, isDictating, stopDictation]);
 
-  const isConnecting =
-    roomState === "connecting" || (roomState === "connected" && !isAgentOnline);
+  const [connectTimedOut, setConnectTimedOut] = React.useState(false);
+  const isConnecting = shouldConnect && !isAgentOnline && !connectTimedOut;
+
+  React.useEffect(() => {
+    if (!shouldConnect || isAgentOnline) return;
+    setConnectTimedOut(false);
+    const timeoutId = setTimeout(() => setConnectTimedOut(true), CONNECT_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [shouldConnect, isAgentOnline]);
 
   React.useEffect(() => {
     const updateStatus = () => {
@@ -353,7 +366,9 @@ export function CustomChatWidget({
     try {
       stopDictation();
 
-      if (room.localParticipant) {
+      // LiveKit cancels a microphone started mid-connection. If the room isn't
+      // connected yet, the effect below starts it once it is.
+      if (room.state === "connected") {
         await room.localParticipant.setMicrophoneEnabled(true);
       }
       setChatMode("voice");
@@ -383,6 +398,7 @@ export function CustomChatWidget({
   React.useEffect(() => {
     if (
       chatMode === "voice" &&
+      roomState === "connected" &&
       room.localParticipant &&
       !room.localParticipant.isMicrophoneEnabled
     ) {
@@ -395,7 +411,7 @@ export function CustomChatWidget({
         setChatMode("text");
       });
     }
-  }, [chatMode, room.localParticipant]);
+  }, [chatMode, roomState, room.localParticipant]);
 
   // Sync chat mode with backend agent via RPC
   React.useEffect(() => {
@@ -613,19 +629,13 @@ export function CustomChatWidget({
         setPendingMessage(null);
       } else if (!isConnecting && !isAgentOnline) {
         const now = Date.now();
-        const userMsg: UnifiedMessage = {
-          id: `user-${now}`,
-          sender: "user",
-          text: pendingMessage,
-          timestamp: now,
-        };
         const assistantMsg: UnifiedMessage = {
           id: `assistant-${now + 1}`,
           sender: "assistant",
           text: "The real-time conversational agent daemon is currently on standby. Alexander specializes in multi-agent architectures, streaming voice AI, and MLOps. To discuss your project or request a proposal, reach out at [mcintalmo@gmail.com](mailto:mcintalmo@gmail.com) or scroll to the [Contact Section](#contact).",
           timestamp: now + 1,
         };
-        setUnifiedMessages((prev) => [...prev, userMsg, assistantMsg]);
+        setUnifiedMessages((prev) => [...prev, assistantMsg]);
         setPendingMessage(null);
       }
     }
@@ -644,20 +654,22 @@ export function CustomChatWidget({
       window.history.replaceState({}, document.title, window.location.pathname);
     }
 
-    const handleHeroSubmit = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
+    return subscribeToHeroPrompts((request) => {
       openChat();
 
-      if (detail?.mode === "voice") {
+      if ("mode" in request) {
         enableVoiceMode();
-      } else if (detail?.message) {
+      } else {
         enableTextMode();
-        setPendingMessage(detail.message);
+        setPendingMessage(request.message);
+        // Show the message right away; it is sent once the agent is online
+        const now = Date.now();
+        setUnifiedMessages((prev) => [
+          ...prev,
+          { id: `user-${now}`, sender: "user", text: request.message, timestamp: now },
+        ]);
       }
-    };
-
-    window.addEventListener("hero-prompt-submit", handleHeroSubmit);
-    return () => window.removeEventListener("hero-prompt-submit", handleHeroSubmit);
+    });
   }, [enableVoiceMode, enableTextMode, openChat]);
 
   React.useEffect(() => {

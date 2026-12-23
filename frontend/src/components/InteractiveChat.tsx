@@ -13,14 +13,6 @@ export function InteractiveChat({ config }: Props) {
   const { tokenInfo, shouldConnect, connect, handleDisconnected, handleError } =
     useLiveKitSession({ autoConnect: false });
 
-  React.useEffect(() => {
-    const handleHeroSubmit = () => {
-      connect();
-    };
-    window.addEventListener("hero-prompt-submit", handleHeroSubmit);
-    return () => window.removeEventListener("hero-prompt-submit", handleHeroSubmit);
-  }, [connect]);
-
   return (
     <React.Suspense fallback={null}>
       <LiveKitChatIsland

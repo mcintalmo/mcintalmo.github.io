@@ -57,7 +57,9 @@ def test_hero_live_voice_flow(page: Page, app_url):
     page.goto(url)
 
     # Locate the circular voice button in the hero section
-    voice_btn = page.locator('button[aria-label="Start Live Voice Chat"]')
+    voice_btn = page.locator(
+        'button[aria-label="Start live interactive voice session"]'
+    )
     expect(voice_btn).to_be_visible(timeout=30000)
 
     # Click it
