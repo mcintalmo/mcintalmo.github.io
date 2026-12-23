@@ -1,16 +1,19 @@
 model_list:
+  # Cloudflare Workers AI free plan: requests fail once the daily allocation is
+  # used up, rather than incurring charges.
   - model_name: portfolio-llm
     litellm_params:
-      model: google/gemini-2.5-flash
-      custom_llm_provider: openrouter
-      api_key: os.environ/OPENROUTER_API_KEY
-      max_tokens: 2048
-      timeout: 10
+      model: openai/@cf/google/gemma-4-26b-a4b-it
+      api_base: os.environ/CLOUDFLARE_API_BASE
+      api_key: os.environ/CLOUDFLARE_API_TOKEN
+      max_tokens: 1024
+      timeout: 15
       extra_body:
-        provider:
-          zdr: true
-          data_collection: "deny"
+        # Reasoning adds several seconds before the first token.
+        chat_template_kwargs:
+          enable_thinking: false
 
+  # Not a fallback: CPU inference is too slow for live chat in production.
   - model_name: portfolio-llm-local
     litellm_params:
       model: openai/qwen2.5:3b
@@ -18,27 +21,10 @@ model_list:
       api_key: ollama
       timeout: 60
 
-  - model_name: portfolio-llm-openrouter-gemini
-    litellm_params:
-      model: google/gemini-2.5-flash
-      custom_llm_provider: openrouter
-      api_key: os.environ/OPENROUTER_API_KEY
-      max_tokens: 2048
-      timeout: 10
-      extra_body:
-        provider:
-          zdr: true
-          data_collection: "deny"
-
 router_settings:
-  num_retries: 2
-  fallbacks:
-    - portfolio-llm:
-        [
-          "portfolio-llm-local",
-        ]
+  num_retries: 1
   cooldown_time: 10
-  allowed_fails: 1
+  allowed_fails: 3
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

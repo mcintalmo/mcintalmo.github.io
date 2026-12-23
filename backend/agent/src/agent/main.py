@@ -36,6 +36,7 @@ from livekit.agents import (
     AgentSession,
     ChatMessage,
     ConversationItemAddedEvent,
+    ErrorEvent,
     JobContext,
     JobProcess,
     TurnHandlingOptions,
@@ -125,6 +126,12 @@ except Exception:
     pass
 
 logger = logging.getLogger("agent")
+
+UNAVAILABLE_MESSAGE = (
+    "Sorry, I can't answer right now. I may have reached my daily limit. "
+    "Please try again later, or use the contact details on this page to reach "
+    "Alexander directly."
+)
 
 
 class Assistant(Agent):
@@ -237,6 +244,16 @@ async def portfolio_agent(ctx: JobContext) -> None:
         logger.debug("AgentSession closed, shutting down JobContext")
         ctx.shutdown(reason="session closed")
 
+    @session.on("error")
+    def on_session_error(ev: ErrorEvent) -> None:
+        # Follow-up suggestions share this LLM, so only speak up when a reply failed.
+        if (
+            isinstance(ev.error, llm.LLMError)
+            and not ev.error.recoverable
+            and session.agent_state == "thinking"
+        ):
+            session.say(UNAVAILABLE_MESSAGE)
+
     @session.on("conversation_item_added")
     def on_conversation_item_added(ev: ConversationItemAddedEvent) -> None:
         nonlocal followup_task
@@ -274,6 +291,9 @@ async def portfolio_agent(ctx: JobContext) -> None:
 
                 if followup_task is not None and not followup_task.done():
                     followup_task.cancel()
+
+                if text == UNAVAILABLE_MESSAGE:
+                    return
 
                 async def generate_and_send_followups() -> None:
                     try:

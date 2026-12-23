@@ -66,7 +66,7 @@ mcintalmo.github.io/
 - **Agent Lifecycle** (`backend/agent/src/agent/`):
   - Connects to room as `portfolio-agent`.
   - Configurable STT (default: progressive streaming `WhisperSTT` with Silero VAD + self-hosted Whisper `Systran/faster-whisper-tiny.en` for live interim transcription and automatic turn detection).
-  - LLM calls route through LiteLLM router on `http://localhost:4000/v1` (with fallbacks: GitHub Models, OpenRouter, NVIDIA, local Ollama).
+  - LLM calls route through LiteLLM router on `http://localhost:4000/v1` (Cloudflare Workers AI free plan; needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in `backend/.env`).
   - TTS: Cartesia or local self-hosted Kokoro (`http://localhost:8880/v1`).
 - **Tool Calling**:
   - Tools in `backend/agent/src/agent/tools.py` use the `@track_tool_call` decorator.
