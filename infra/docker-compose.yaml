@@ -163,6 +163,14 @@ services:
     network_mode: host
     volumes:
       - ./litellm_config.yaml:/app/config.yaml
+    # Build the account-specific API base URL, then run the command below.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        export CLOUDFLARE_API_BASE="https://api.cloudflare.com/client/v4/accounts/$$CLOUDFLARE_ACCOUNT_ID/ai/v1"
+        exec litellm "$$@"
+      - litellm
     command: ["--config", "/app/config.yaml", "--host", "127.0.0.1", "--port", "4000"]
     restart: always
     env_file:

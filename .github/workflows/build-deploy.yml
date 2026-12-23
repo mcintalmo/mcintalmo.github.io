@@ -222,6 +222,14 @@ jobs:
               sed -i \"/^CEREBRAS_API_KEY=/d\" .env
               echo \"CEREBRAS_API_KEY=${{ secrets.CEREBRAS_API_KEY }}\" >> .env
             fi &&
+            if [ -n \"${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\" ]; then
+              sed -i \"/^CLOUDFLARE_ACCOUNT_ID=/d\" .env
+              echo \"CLOUDFLARE_ACCOUNT_ID=${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\" >> .env
+            fi &&
+            if [ -n \"${{ secrets.CLOUDFLARE_API_TOKEN }}\" ]; then
+              sed -i \"/^CLOUDFLARE_API_TOKEN=/d\" .env
+              echo \"CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN }}\" >> .env
+            fi &&
             if [ -n \"${{ secrets.OPENROUTER_API_KEY }}\" ]; then
               sed -i \"/^OPENROUTER_API_KEY=/d\" .env
               echo \"OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}\" >> .env
@@ -271,10 +279,11 @@ jobs:
             sudo nginx -t &&
             sudo systemctl reload nginx &&
             cd /home/ubuntu/mcintalmo.github.io/infra &&
-            docker compose --profile telemetry pull agent auth &&
-            docker compose --profile telemetry up -d &&
+            docker compose --profile telemetry --profile prod pull agent auth &&
+            docker compose up -d --force-recreate --no-deps litellm &&
+            docker compose --profile telemetry --profile prod up -d &&
             docker compose restart livekit &&
-            curl -fsSL --retry 5 --retry-delay 2 https://api.alexandermcintosh.com/health
+            curl -fsSL --retry 15 --retry-delay 2 https://api.alexandermcintosh.com/health
           "
 
       - name: Revoke Whitelist
