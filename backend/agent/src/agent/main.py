@@ -25,6 +25,7 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import AsyncIterator
 from typing import Any
 
 import aiohttp
@@ -39,19 +40,21 @@ from livekit.agents import (
     ErrorEvent,
     JobContext,
     JobProcess,
+    ModelSettings,
     TurnHandlingOptions,
     cli,
     llm,
     room_io,
     stt,
 )
-from livekit.agents.types import APIConnectOptions
+from livekit.agents.types import APIConnectOptions, FlushSentinel
 from livekit.agents.voice.agent_session import SessionConnectOptions
 from livekit.agents.voice.turn import EndpointingOptions
 from livekit.plugins import cartesia, openai, silero
 from livekit.plugins.openai.tts import AUDIO_STREAM_MODELS
 
 from agent.config import AgentSessionSettings, LlmSettings
+from agent.markup_filter import MarkupFilter
 from agent.prompt import get_portfolio_assistant_instructions
 from agent.tools import make_portfolio_tools
 from agent.whisper_stt import WhisperSTT
@@ -133,10 +136,49 @@ UNAVAILABLE_MESSAGE = (
     "Alexander directly."
 )
 
+ANSWER_AFTER_TOOLS_PROMPT = (
+    "The tools have already run. Reply to the visitor now in plain words. "
+    "Do not write tool calls."
+)
+
 
 class Assistant(Agent):
     def __init__(self, is_voice: bool = True) -> None:
         super().__init__(instructions=get_portfolio_assistant_instructions())
+
+    async def llm_node(
+        self,
+        chat_ctx: llm.ChatContext,
+        tools: list[llm.Tool],
+        model_settings: ModelSettings,
+    ) -> AsyncIterator[llm.ChatChunk | str | FlushSentinel]:
+        # Right after a tool result, Gemma often writes out raw control tokens or tool
+        # calls instead of an answer, so withhold tools and ask for plain words.
+        if chat_ctx.items and chat_ctx.items[-1].type == "function_call_output":
+            tools = []
+            chat_ctx = chat_ctx.copy()
+            chat_ctx.add_message(role="system", content=ANSWER_AFTER_TOOLS_PROMPT)
+            model_settings = ModelSettings()
+
+        # Retry once if the model produced nothing but leaked markup
+        for _ in range(2):
+            markup_filter = MarkupFilter()
+            has_output = False
+            async for chunk in Agent.default.llm_node(
+                self, chat_ctx, tools, model_settings
+            ):
+                if isinstance(chunk, llm.ChatChunk) and chunk.delta:
+                    if chunk.delta.content:
+                        chunk.delta.content = markup_filter.feed(chunk.delta.content)
+                        has_output |= bool(chunk.delta.content.strip())
+                    has_output |= bool(chunk.delta.tool_calls)
+                yield chunk
+            if remainder := markup_filter.flush():
+                has_output = True
+                yield remainder
+            if has_output:
+                return
+            logger.warning("LLM returned no visible output")
 
 
 def prewarm(proc: JobProcess) -> None:
