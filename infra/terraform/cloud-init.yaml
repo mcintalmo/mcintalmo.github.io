@@ -47,6 +47,12 @@ runcmd:
   - echo "cloud-init completed at $(date)" > /home/ubuntu/cloud-init-complete
 
 write_files:
+  # Keep in sync with infra/apt/52-automatic-reboot
+  - path: /etc/apt/apt.conf.d/52-automatic-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "09:00";
+
   - path: /etc/fail2ban/jail.local
     content: |
       [DEFAULT]

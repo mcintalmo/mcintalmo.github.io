@@ -1,0 +1,4 @@
+// Restart after automatic security updates, only when an update requires it.
+// 09:00 UTC is 3-4 AM in Minneapolis, after the usual 06:00-07:00 UTC updates.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "09:00";
