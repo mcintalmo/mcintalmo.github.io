@@ -1,6 +1,25 @@
 from playwright.sync_api import Page, expect
 
 
+def send_agent_action_when_ready(page: Page, detail: dict, result: str) -> None:
+    """
+    Sends an agent action until an element matching `result` appears.
+
+    The page's React islands load after the HTML, and an action sent before they
+    are listening is lost. Repeating these actions has no further effect.
+    """
+    page.wait_for_function(
+        """([detail, result]) => {
+            if (document.querySelector(result)) return true;
+            window.dispatchEvent(new CustomEvent("agent-action", { detail }));
+            return false;
+        }""",
+        arg=[detail, result],
+        polling=1000,
+        timeout=15000,
+    )
+
+
 def test_highlight_text_and_expand_experience_e2e(page: Page, app_url):
     """
     Verifies that the portfolio client-side correctly handles agent actions:
@@ -28,10 +47,10 @@ def test_highlight_text_and_expand_experience_e2e(page: Page, app_url):
     expect(achievements_optum).not_to_be_visible()
 
     # Dispatch custom event to expand the Optum experience card
-    page.evaluate(
-        'window.dispatchEvent(new CustomEvent("agent-action", { '
-        'detail: { type: "expand-experience", company: "Optum" } '
-        "}))"
+    send_agent_action_when_ready(
+        page,
+        {"type": "expand-experience", "company": "Optum"},
+        '#experience [aria-expanded="true"][aria-label*="Optum"]',
     )
 
     # Achievements header should now be visible within the card
@@ -41,10 +60,10 @@ def test_highlight_text_and_expand_experience_e2e(page: Page, app_url):
     # 2. Verify Text Highlighting Capability
     # ----------------------------------------------------
     # Dispatch custom event to highlight "Physics"
-    page.evaluate(
-        'window.dispatchEvent(new CustomEvent("agent-action", { '
-        'detail: { type: "highlight-text", text: "Physics" } '
-        "}))"
+    send_agent_action_when_ready(
+        page,
+        {"type": "highlight-text", "text": "Physics"},
+        "mark.agent-text-highlight",
     )
 
     # A <mark> element with the class 'agent-text-highlight'
