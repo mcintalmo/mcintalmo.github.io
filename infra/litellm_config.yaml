@@ -5,7 +5,7 @@ model_list:
     litellm_params:
       model: openai/@cf/google/gemma-4-26b-a4b-it
       api_base: os.environ/CLOUDFLARE_API_BASE
-      api_key: os.environ/CLOUDFLARE_API_TOKEN
+      api_key: os.environ/CLOUDFLARE_API_TOKEN # pragma: allowlist secret
       max_tokens: 1024
       timeout: 15
       extra_body:
@@ -18,7 +18,7 @@ model_list:
     litellm_params:
       model: openai/qwen2.5:3b
       api_base: http://localhost:11434/v1
-      api_key: ollama
+      api_key: ollama # pragma: allowlist secret
       timeout: 60
 
 router_settings:

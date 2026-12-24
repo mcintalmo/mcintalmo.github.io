@@ -13,6 +13,8 @@ jobs:
   upgrade:
     name: Auto Upgrade Dependencies
     runs-on: ubuntu-latest
+    env:
+      HUSKY: "0" # Checks run below; the commit hook must not block the PR
 
     steps:
       - name: Checkout Code
