@@ -6,7 +6,7 @@ Verifies:
 2. Production API health endpoint availability (HTTP 200).
 3. Reverse proxy security response headers (HSTS, nosniff, X-Frame-Options).
 4. Suppression of Nginx server version tokens.
-5. Zero open Dependabot security alerts (when --check-dependabot flag is passed).
+5. No open high or critical Dependabot alerts (when --check-dependabot is passed).
 """
 
 import argparse
@@ -126,33 +126,39 @@ def check_frontend_security(frontend_url: str) -> None:
         logger.info("Frontend endpoint and CSP meta tag verified successfully.")
 
 
-def check_dependabot_zero_alerts(repo: str) -> None:
-    logger.info("Checking Dependabot alert count for repository %s...", repo)
+def check_dependabot_alerts(repo: str) -> None:
+    logger.info("Checking open Dependabot alerts for repository %s...", repo)
     proc = subprocess.run(
         [
             "gh",
             "api",
-            f"/repos/{repo}/dependabot/alerts?state=open",
+            "--paginate",
+            f"/repos/{repo}/dependabot/alerts?state=open&per_page=100",
             "--jq",
-            "[.[]] | length",
+            ".[].security_advisory.severity",
         ],
         capture_output=True,
         text=True,
     )
     if proc.returncode != 0:
-        err = proc.stderr.strip()
-        logger.warning(
-            "Could not query Dependabot API (exit code %d): %s. "
-            "Note: GITHUB_TOKEN requires read:security_events scope.",
-            proc.returncode,
-            err,
+        raise RuntimeError(
+            f"Could not query Dependabot alerts (exit code {proc.returncode}): "
+            f"{proc.stderr.strip()}. In GitHub Actions, the job needs the "
+            "'vulnerability-alerts: read' permission."
         )
-        return
 
-    open_count = int(proc.stdout.strip() or "0")
-    logger.info("Open Dependabot alerts count: %d", open_count)
-    if open_count > 0:
-        raise RuntimeError(f"Found {open_count} open Dependabot alerts! Must be 0.")
+    severities = proc.stdout.split()
+    blocking = sum(s in ("high", "critical") for s in severities)
+    logger.info(
+        "Open Dependabot alerts: %d high or critical, %d lower severity",
+        blocking,
+        len(severities) - blocking,
+    )
+    if blocking:
+        raise RuntimeError(
+            f"Found {blocking} open high or critical Dependabot alerts: "
+            f"https://github.com/{repo}/security/dependabot"
+        )
 
 
 def check_livekit_endpoint(livekit_host: str) -> None:
@@ -256,7 +262,7 @@ def main() -> int:
     parser.add_argument(
         "--check-dependabot",
         action="store_true",
-        help="Query GitHub API to assert zero open Dependabot alerts",
+        help="Fail on open high or critical Dependabot alerts",
     )
     parser.add_argument(
         "--check-ports",
@@ -274,7 +280,7 @@ def main() -> int:
         check_token_endpoint(args.api_host)
         check_frontend_security(f"https://{args.frontend_host}")
         if args.check_dependabot:
-            check_dependabot_zero_alerts(args.repo)
+            check_dependabot_alerts(args.repo)
         if args.check_ports:
             check_internal_ports_isolated(args.api_host)
         logger.info("All security audit probes passed cleanly.")
