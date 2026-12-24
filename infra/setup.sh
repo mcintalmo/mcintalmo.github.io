@@ -21,7 +21,7 @@ sudo apt-get install -y -qq \
     git curl wget unzip \
     ca-certificates gnupg \
     certbot python3-certbot-nginx \
-    ufw fail2ban
+    ufw fail2ban unattended-upgrades
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 log "Installing Docker"
@@ -67,6 +67,10 @@ if [ ! -d "$APP_DIR" ]; then
 else
     echo "Repo already exists at $APP_DIR, skipping clone"
 fi
+
+# ── Automatic security restarts ───────────────────────────────────────────────
+log "Enabling restarts after security updates that need one"
+sudo install -m 644 "$APP_DIR/infra/apt/52-automatic-reboot" /etc/apt/apt.conf.d/52-automatic-reboot
 
 # ── Environment file ──────────────────────────────────────────────────────────
 log "Setting up backend .env"
@@ -126,8 +130,9 @@ After=docker.service network-online.target
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=$APP_DIR/infra
-ExecStart=/usr/bin/docker compose -f docker-compose.yaml --profile telemetry up -d
-ExecStop=/usr/bin/docker compose -f docker-compose.yaml --profile telemetry down
+# prod adds agent and auth. Stop rather than remove containers on shutdown.
+ExecStart=/usr/bin/docker compose -f docker-compose.yaml --profile prod --profile telemetry up -d
+ExecStop=/usr/bin/docker compose -f docker-compose.yaml --profile prod --profile telemetry stop
 User=$USER
 
 [Install]
