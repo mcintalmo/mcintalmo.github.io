@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AudioLines, Mic } from "lucide-react";
 import * as React from "react";
 import { useDictation } from "../hooks/useDictation";
+import { submitHeroPrompt } from "../lib/heroPrompt";
 import type { SuggestedQuestion } from "../lib/types";
 
 interface HeroPromptProps {
@@ -16,10 +17,7 @@ export const HeroPrompt = ({ recommendedQuestions }: HeroPromptProps) => {
   const handleStartVoiceChat = () => {
     stopDictation();
     setSubmitted(true);
-    // Dispatch custom event so the sidebar can pick it up
-    window.dispatchEvent(
-      new CustomEvent("hero-prompt-submit", { detail: { mode: "voice" } }),
-    );
+    submitHeroPrompt({ mode: "voice" });
     setTimeout(() => setSubmitted(false), 300);
   };
 
@@ -31,18 +29,14 @@ export const HeroPrompt = ({ recommendedQuestions }: HeroPromptProps) => {
       const text = inputEl.value.trim();
       inputEl.value = "";
       setSubmitted(true);
-      window.dispatchEvent(
-        new CustomEvent("hero-prompt-submit", { detail: { message: text } }),
-      );
+      submitHeroPrompt({ message: text });
       setTimeout(() => setSubmitted(false), 300);
     }
   };
 
   const handleSuggestionClick = (question: string) => {
     setSubmitted(true);
-    window.dispatchEvent(
-      new CustomEvent("hero-prompt-submit", { detail: { message: question } }),
-    );
+    submitHeroPrompt({ message: question });
     setTimeout(() => setSubmitted(false), 300);
   };
 
