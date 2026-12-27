@@ -20,7 +20,7 @@ June 2026 – present
 
 
 
-5 months
+7 months
 
 Advising enterprise leadership and delivering custom AI architectures, conversational analytics, and agentic automation to drive sustainable business adoption.
 
